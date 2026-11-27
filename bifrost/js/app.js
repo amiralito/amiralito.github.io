@@ -5,7 +5,7 @@
  * and amiralito.github.io/thesis.
  */
 
-import { store, STATUS, parseJobQuery } from './data.js?v=3';
+import { store, STATUS, parseJobQuery } from './data.js?v=4';
 import {
   ORG_COLORS,
   ID_COLORS,
@@ -14,7 +14,7 @@ import {
   renderNlrSchematicSvg,
   renderHorizontalBarsHtml,
   wireInteractiveCharts,
-} from './charts.js?v=3';
+} from './charts.js?v=4';
 import {
   esc,
   fmtInt,
@@ -31,17 +31,18 @@ import {
   syncFacetedSelects,
   renderFigureHtml,
   wireFigureLightboxes,
-} from './ui.js?v=3';
+  initScoreTooltips,
+} from './ui.js?v=4';
 import {
   formatFasta,
   triggerDownload,
   copyToClipboard,
   exportDelimited,
   exportPairsTable,
-} from './export.js?v=3';
-import { renderExplorerView } from './explorer.js?v=3';
-import { renderHeatmapView } from './heatmap.js?v=3';
-import { runHomologySearch, runMotifSearch, findNearestSequences } from './seqsearch.js?v=3';
+} from './export.js?v=4';
+import { renderExplorerView } from './explorer.js?v=4';
+import { renderHeatmapView } from './heatmap.js?v=4';
+import { runHomologySearch, runMotifSearch, findNearestSequences } from './seqsearch.js?v=4';
 
 const pageEl = document.getElementById('page');
 const mainEl = document.getElementById('main');
@@ -844,10 +845,12 @@ function renderIdsDirectory(params) {
       <div>Click any ID for parent NLR architecture, sequences, and partner scores</div>
     `;
 
-    const th = (k, lbl, num = false) => {
+    const th = (k, lbl, num = false, tipKey = '') => {
       const act = st.sortBy === k;
       const ariaSort = act ? (st.sortDir === 'desc' ? 'descending' : 'ascending') : 'none';
-      return `<th class="sortable${act ? ' sorted' : ''}${num ? ' num' : ''}" data-sort="${k}" tabindex="0" role="columnheader" aria-sort="${ariaSort}">${esc(lbl)}${act ? (st.sortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>`;
+      const tipAttr = tipKey ? ` data-tip-key="${tipKey}"` : '';
+      const lblHtml = tipKey ? `<span class="th-tip">${esc(lbl)}</span>` : esc(lbl);
+      return `<th class="sortable${act ? ' sorted' : ''}${num ? ' num' : ''}" data-sort="${k}"${tipAttr} tabindex="0" role="columnheader" aria-sort="${ariaSort}">${lblHtml}${act ? (st.sortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>`;
     };
 
     pageEl.querySelector('#ids-tbl').innerHTML = `
@@ -860,7 +863,7 @@ function renderIdsDirectory(params) {
             ${th('ipr', 'InterPro')}
             ${th('arch', 'NLR')}
             ${th('len', 'Length', true)}
-            ${th('max_ipsae', 'Best ipSAE', true)}
+            ${th('max_ipsae', 'Best ipSAE', true, 'best_ipsae')}
             <th>Top Partner</th>
           </tr>
         </thead>
@@ -1323,10 +1326,12 @@ function renderPathogensDirectory(params) {
       <div>Click any protein for provenance, sequence, and all screened NLR IDs</div>
     `;
 
-    const th = (k, lbl, num = false) => {
+    const th = (k, lbl, num = false, tipKey = '') => {
       const act = st.sortBy === k;
       const ariaSort = act ? (st.sortDir === 'desc' ? 'descending' : 'ascending') : 'none';
-      return `<th class="sortable${act ? ' sorted' : ''}${num ? ' num' : ''}" data-sort="${k}" tabindex="0" role="columnheader" aria-sort="${ariaSort}">${esc(lbl)}${act ? (st.sortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>`;
+      const tipAttr = tipKey ? ` data-tip-key="${tipKey}"` : '';
+      const lblHtml = tipKey ? `<span class="th-tip">${esc(lbl)}</span>` : esc(lbl);
+      return `<th class="sortable${act ? ' sorted' : ''}${num ? ' num' : ''}" data-sort="${k}"${tipAttr} tabindex="0" role="columnheader" aria-sort="${ariaSort}">${lblHtml}${act ? (st.sortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>`;
     };
 
     pageEl.querySelector('#pa-tbl').innerHTML = `
@@ -1339,7 +1344,7 @@ function renderPathogensDirectory(params) {
             ${th('sp', 'Species / Virus')}
             ${th('cls', 'Class')}
             ${th('len', 'Length', true)}
-            ${th('max_ipsae', 'Best ipSAE', true)}
+            ${th('max_ipsae', 'Best ipSAE', true, 'best_ipsae')}
             <th>Top NLR ID</th>
           </tr>
         </thead>
@@ -1622,9 +1627,9 @@ function renderNearestSeqCard(mount, targetRec, kind, meta) {
                   <th>${isId ? 'NLR Integrated Domain' : 'Pathogen / Pest Protein'}</th>
                   <th>Species</th>
                   <th>Relation</th>
-                  <th class="num">Identity</th>
-                  <th class="num">Query cov</th>
-                  <th class="num">Best ipSAE</th>
+                  <th class="num" data-tip-key="identity" tabindex="0"><span class="th-tip">Identity</span></th>
+                  <th class="num" data-tip-key="cov" tabindex="0"><span class="th-tip">Query cov</span></th>
+                  <th class="num" data-tip-key="best_ipsae" tabindex="0"><span class="th-tip">Best ipSAE</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -1747,13 +1752,15 @@ function renderPartnerTable({ mount, pairs, mode, entityName, meta, exportTsvBtn
       <div>Click any row for full subscores &amp; Dataverse model extraction</div>
     `;
 
-    const th = (k, lbl) => {
+    const th = (k, lbl, tipKey = k) => {
       const act = pst.sortBy === k;
       const ariaSort = act ? (pst.sortDir === 'desc' ? 'descending' : 'ascending') : 'none';
-      return `<th class="sortable num${act ? ' sorted' : ''}" data-sort="${k}" tabindex="0" role="columnheader" aria-sort="${ariaSort}">${esc(lbl)}${act ? (pst.sortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>`;
+      const tipAttr = tipKey ? ` data-tip-key="${tipKey}"` : '';
+      const lblHtml = tipKey ? `<span class="th-tip">${esc(lbl)}</span>` : esc(lbl);
+      return `<th class="sortable num${act ? ' sorted' : ''}" data-sort="${k}"${tipAttr} tabindex="0" role="columnheader" aria-sort="${ariaSort}">${lblHtml}${act ? (pst.sortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>`;
     };
     const subHead = pst.showSub
-      ? `${th('ipsae_max', 'ipSAE max')}${th('ipsae_a', 'A→B')}${th('ipsae_b', 'B→A')}${th('d0dom_min', 'd0dom')}${th('pdockq2_min', 'pDockQ2')}<th class="num">dist1/2</th>`
+      ? `${th('ipsae_max', 'ipSAE max', 'ipsae_max')}${th('ipsae_a', 'A→B', 'ipsae_a')}${th('ipsae_b', 'B→A', 'ipsae_b')}${th('d0dom_min', 'd0dom', 'd0dom_min')}${th('pdockq2_min', 'pDockQ2', 'pdockq2_min')}<th class="num" data-tip-key="dist1_2" tabindex="0"><span class="th-tip">dist1/2</span></th>`
       : '';
 
     mount.querySelector('#ps-tbl').innerHTML = `
@@ -1762,11 +1769,11 @@ function renderPartnerTable({ mount, pairs, mode, entityName, meta, exportTsvBtn
           <tr>
             <th>Set / Job</th>
             <th>${mode === 'id' ? 'Pathogen / Pest (Chain B)' : 'NLR Integrated Domain (Chain A)'}</th>
-            ${th('ipsae_min', 'ipSAE (min) ★')}
-            ${th('iptm', 'ipTM')}
-            ${th('pdockq', 'pDockQ')}
-            ${th('lis_min', 'LIS')}
-            ${th('contacts', 'Contacts')}
+            ${th('ipsae_min', 'ipSAE (min) ★', 'ipsae_min')}
+            ${th('iptm', 'ipTM', 'iptm')}
+            ${th('pdockq', 'pDockQ', 'pdockq')}
+            ${th('lis_min', 'LIS', 'lis_min')}
+            ${th('contacts', 'Contacts', 'contacts')}
             ${subHead}
           </tr>
         </thead>
@@ -2076,10 +2083,12 @@ function renderDomainsDirectory(params) {
       <div>Click any InterPro entry to view all carrying NLR IDs &amp; taxonomy</div>
     `;
 
-    const th = (k, lbl, num = false) => {
+    const th = (k, lbl, num = false, tipKey = '') => {
       const act = st.sortBy === k;
       const ariaSort = act ? (st.sortDir === 'desc' ? 'descending' : 'ascending') : 'none';
-      return `<th class="sortable${act ? ' sorted' : ''}${num ? ' num' : ''}" data-sort="${k}" tabindex="0" role="columnheader" aria-sort="${ariaSort}">${esc(lbl)}${act ? (st.sortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>`;
+      const tipAttr = tipKey ? ` data-tip-key="${tipKey}"` : '';
+      const lblHtml = tipKey ? `<span class="th-tip">${esc(lbl)}</span>` : esc(lbl);
+      return `<th class="sortable${act ? ' sorted' : ''}${num ? ' num' : ''}" data-sort="${k}"${tipAttr} tabindex="0" role="columnheader" aria-sort="${ariaSort}">${lblHtml}${act ? (st.sortDir === 'desc' ? ' ↓' : ' ↑') : ''}</th>`;
     };
 
     pageEl.querySelector('#dom-tbl').innerHTML = `
@@ -2092,7 +2101,7 @@ function renderDomainsDirectory(params) {
             ${th('nAll', 'IDs', true)}
             ${th('nPrimary', 'Primary', true)}
             ${th('nSpecies', 'Species', true)}
-            ${th('maxIpsae', 'Best ipSAE', true)}
+            ${th('maxIpsae', 'Best ipSAE', true, 'best_ipsae')}
             <th class="num">Scores</th>
           </tr>
         </thead>
@@ -2253,7 +2262,7 @@ function renderDomainDetail(ipr) {
     <div class="tblwrap">
       <table class="dt">
         <thead>
-          <tr><th>Panel</th><th>NLR Integrated Domain</th><th>Species</th><th>NLR</th><th class="num">Length</th><th class="num">Best ipSAE</th><th>Top Partner</th></tr>
+          <tr><th>Panel</th><th>NLR Integrated Domain</th><th>Species</th><th>NLR</th><th class="num">Length</th><th class="num" data-tip-key="best_ipsae" tabindex="0"><span class="th-tip">Best ipSAE</span></th><th>Top Partner</th></tr>
         </thead>
         <tbody>
           ${list
@@ -2425,7 +2434,7 @@ function renderSequenceSearch(params) {
         <div class="table-meta"><div><b>${res.hits.length}</b> alignment hits across <b>${fmtInt(res.totalScanned)}</b> sequences (${sec}s)</div></div>
         <div class="tblwrap">
           <table class="dt">
-            <thead><tr><th>Database</th><th>Protein</th><th>Species / Domain</th><th class="num">SW</th><th class="num">Identity</th><th class="num">Aln</th><th class="num">Cov</th><th class="num">Best ipSAE</th></tr></thead>
+            <thead><tr><th>Database</th><th>Protein</th><th>Species / Domain</th><th class="num" data-tip-key="sw" tabindex="0"><span class="th-tip">SW</span></th><th class="num" data-tip-key="identity" tabindex="0"><span class="th-tip">Identity</span></th><th class="num">Aln</th><th class="num" data-tip-key="cov" tabindex="0"><span class="th-tip">Cov</span></th><th class="num" data-tip-key="best_ipsae" tabindex="0"><span class="th-tip">Best ipSAE</span></th></tr></thead>
             <tbody>
               ${res.hits
                 .map((h) => {
@@ -2461,7 +2470,7 @@ function renderSequenceSearch(params) {
         <div class="table-meta"><div><b>${fmtInt(res.totalMatches)}</b> matched sequences (showing ${res.hits.length}, ${sec}s)</div></div>
         <div class="tblwrap">
           <table class="dt">
-            <thead><tr><th>Database</th><th>Protein</th><th>Species / Domain</th><th>Context</th><th class="num">Best ipSAE</th></tr></thead>
+            <thead><tr><th>Database</th><th>Protein</th><th>Species / Domain</th><th>Context</th><th class="num" data-tip-key="best_ipsae" tabindex="0"><span class="th-tip">Best ipSAE</span></th></tr></thead>
             <tbody>
               ${res.hits
                 .map((h) => {
@@ -2533,7 +2542,7 @@ python3 make_af3_inputs.py \\
             <th class="num">Scored</th>
             <th class="num">Failed</th>
             <th class="num">Missing</th>
-            <th class="num">Max ipSAE</th>
+            <th class="num" data-tip-key="max_ipsae" tabindex="0"><span class="th-tip">Max ipSAE</span></th>
             <th>Dataverse DOI</th>
             <th></th>
           </tr>
@@ -3098,6 +3107,7 @@ async function handleRoute() {
 }
 
 setupChrome();
+initScoreTooltips();
 window.addEventListener('hashchange', () => {
   if (window.location.hash !== '#page') window.__bifrostNavCount++;
   handleRoute();

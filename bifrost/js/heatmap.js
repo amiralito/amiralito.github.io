@@ -8,11 +8,11 @@
  * TSV matrix export.
  */
 
-import { store, SCORE_SCALE, STATUS } from './data.js?v=3';
-import { ID_COLORS, ORG_COLORS } from './charts.js?v=3';
-import { esc, fmtInt, panelBadge, navigateToPair } from './ui.js?v=3';
-import { copyToClipboard, triggerDownload } from './export.js?v=3';
-import { findNearestSequences } from './seqsearch.js?v=3';
+import { store, SCORE_SCALE, STATUS } from './data.js?v=4';
+import { ID_COLORS, ORG_COLORS } from './charts.js?v=4';
+import { esc, fmtInt, panelBadge, navigateToPair } from './ui.js?v=4';
+import { copyToClipboard, triggerDownload } from './export.js?v=4';
+import { findNearestSequences } from './seqsearch.js?v=4';
 
 const MAX_SOFT_AXIS = 80;
 

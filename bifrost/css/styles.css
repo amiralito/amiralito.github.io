@@ -1404,6 +1404,50 @@ table.ev {
   padding: 1.5px 0;
   color: var(--ink2);
 }
+
+/* Instant floating score-header explanation tooltip */
+.th-tip {
+  text-decoration: underline dotted color-mix(in srgb, var(--ink3) 70%, transparent);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.dt th.sortable .th-tip {
+  cursor: pointer;
+}
+.score-tip {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  background: color-mix(in srgb, var(--card) 97%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink2);
+}
+.score-tip .st-title {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.score-tip .st-body {
+  color: var(--ink2);
+}
+.fasta-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink3);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 12px;
+}
 .chart-tooltip .ct-row.ct-bold {
   margin-top: 3px;
   padding-top: 4px;

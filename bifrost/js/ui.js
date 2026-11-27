@@ -2,15 +2,171 @@
  * Shared UI helpers, badges, faceted select sync, figure lightbox, and Pair Detail page
  */
 
-import { store, STATUS, STATUS_LABELS } from './data.js?v=3';
-import { scoreColor, ORG_COLORS } from './charts.js?v=3';
+import { store, STATUS, STATUS_LABELS } from './data.js?v=4';
+import { scoreColor, ORG_COLORS } from './charts.js?v=4';
 import {
   copyToClipboard,
   buildExtractCommand,
   buildReproduceCommand,
   formatFasta,
   triggerDownload,
-} from './export.js?v=3';
+} from './export.js?v=4';
+
+/* --------------------------------------------------------------------------
+   Concise Plain-English Score Tooltips (hover / keyboard focus)
+   -------------------------------------------------------------------------- */
+export const SCORE_TIPS = {
+  ipsae_min: {
+    title: 'ipSAE (min) ★',
+    body: 'Primary interface confidence score (0–1). Takes the lower of the two chain directions (A→B and B→A), so both proteins must align confidently. Higher is better.',
+  },
+  iptm: {
+    title: 'ipTM (AlphaFold 3)',
+    body: 'Predicted interface TM-score (0–1). Estimates how accurately the two chains are positioned relative to each other. Higher is better.',
+  },
+  pdockq: {
+    title: 'pDockQ',
+    body: 'Predicted docking quality (0–1) combining interface residue confidence (pLDDT) and interface contacts. Higher is better.',
+  },
+  lis_min: {
+    title: 'LIS (min)',
+    body: 'Local Interaction Score (0–1, conservative minimum). Measures confidence within well-aligned local inter-chain PAE regions. Higher is better.',
+  },
+  contacts: {
+    title: 'Contacts (<10 Å)',
+    body: 'Total unique interface residues (Chain A + Chain B) within 10 Å distance and PAE < 10 Å across both directions.',
+  },
+  ipsae_max: {
+    title: 'ipSAE (max)',
+    body: 'Higher of the two directional ipSAE scores (A→B vs B→A). Helpful when a small domain binds a much larger protein.',
+  },
+  ipsae_mean: {
+    title: 'ipSAE (mean)',
+    body: 'Average of the two directional ipSAE scores (A→B and B→A).',
+  },
+  ipsae_a: {
+    title: 'ipSAE A→B',
+    body: 'Directional ipSAE (0–1) aligned on Chain A (NLR integrated domain) and scored over Chain B (pathogen/pest).',
+  },
+  ipsae_b: {
+    title: 'ipSAE B→A',
+    body: 'Directional ipSAE (0–1) aligned on Chain B (pathogen/pest) and scored over Chain A (NLR integrated domain).',
+  },
+  d0dom_min: {
+    title: 'ipSAE d0dom (min)',
+    body: 'Length-scaled ipSAE (0–1) normalized by the number of interface residues in both chains with good inter-chain PAE.',
+  },
+  d0chn_min: {
+    title: 'ipSAE d0chn (min)',
+    body: 'Length-scaled ipSAE (0–1) normalized by the combined full sequence length of both chains.',
+  },
+  pdockq2_min: {
+    title: 'pDockQ2 (min)',
+    body: 'Updated pDockQ score (0–1, conservative minimum) incorporating inter-chain PAE alongside interface pLDDT. Higher is better.',
+  },
+  dist1_2: {
+    title: 'dist1 / dist2',
+    body: 'Interface contact residues (<10 Å distance & PAE <10 Å), shown as Chain A (ID) / Chain B (Pathogen).',
+  },
+  nres1_2: {
+    title: 'nres1 / nres2',
+    body: 'Residues with confident inter-chain PAE < 10 Å (no distance cutoff), shown as Chain A (ID) / Chain B (Pathogen).',
+  },
+  best_ipsae: {
+    title: 'Best ipSAE (min)',
+    body: 'Highest conservative ipSAE (min) score (0–1) achieved by this entry across all screened partners. Higher is better.',
+  },
+  max_ipsae: {
+    title: 'Max ipSAE (min)',
+    body: 'Highest conservative ipSAE (min) score (0–1) among all scored pairs in this screening set.',
+  },
+  sw: {
+    title: 'SW score',
+    body: 'Smith–Waterman local sequence alignment score (BLOSUM62, gap open −11 / extend −1).',
+  },
+  identity: {
+    title: 'Sequence identity',
+    body: 'Percentage of identical amino acids across the aligned region.',
+  },
+  cov: {
+    title: 'Query coverage',
+    body: 'Percentage of the query sequence covered by the local alignment.',
+  },
+};
+
+let tooltipsWired = false;
+export function initScoreTooltips() {
+  if (tooltipsWired) return;
+  tooltipsWired = true;
+
+  const tipEl = document.createElement('div');
+  tipEl.id = 'score-tip';
+  tipEl.className = 'score-tip';
+  tipEl.setAttribute('role', 'tooltip');
+  tipEl.hidden = true;
+  document.body.appendChild(tipEl);
+
+  let activeEl = null;
+
+  const hide = () => {
+    if (activeEl) {
+      activeEl.removeAttribute('aria-describedby');
+      activeEl = null;
+    }
+    tipEl.hidden = true;
+  };
+
+  const show = (target) => {
+    const key = target?.dataset?.tipKey;
+    const entry = key && SCORE_TIPS[key];
+    if (!entry) {
+      hide();
+      return;
+    }
+    if (activeEl && activeEl !== target) activeEl.removeAttribute('aria-describedby');
+    activeEl = target;
+    activeEl.setAttribute('aria-describedby', 'score-tip');
+
+    tipEl.innerHTML = `<div class="st-title">${esc(entry.title)}</div><div class="st-body">${esc(entry.body)}</div>`;
+    tipEl.hidden = false;
+
+    const r = target.getBoundingClientRect();
+    const tw = tipEl.offsetWidth;
+    const th = tipEl.offsetHeight;
+    let left = r.left + r.width / 2 - tw / 2;
+    left = Math.max(12, Math.min(window.innerWidth - tw - 12, left));
+    let top = r.top - th - 8;
+    if (top < 62) top = r.bottom + 8;
+    if (top + th > window.innerHeight - 10) top = Math.max(10, window.innerHeight - th - 10);
+
+    tipEl.style.left = `${Math.round(left)}px`;
+    tipEl.style.top = `${Math.round(top)}px`;
+  };
+
+  document.addEventListener('pointerover', (e) => {
+    const t = e.target?.closest?.('[data-tip-key]');
+    if (t) show(t);
+  });
+  document.addEventListener('pointerout', (e) => {
+    if (!activeEl) return;
+    if (e.relatedTarget && activeEl.contains(e.relatedTarget)) return;
+    const next = e.relatedTarget?.closest?.('[data-tip-key]');
+    if (next) show(next);
+    else hide();
+  });
+  document.addEventListener('focusin', (e) => {
+    const t = e.target?.closest?.('[data-tip-key]');
+    if (t) show(t);
+  });
+  document.addEventListener('focusout', (e) => {
+    if (activeEl && (!e.relatedTarget || !activeEl.contains(e.relatedTarget))) hide();
+  });
+  document.addEventListener('scroll', hide, { capture: true, passive: true });
+  window.addEventListener('hashchange', hide);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hide();
+  });
+}
 
 export function esc(s) {
   return String(s ?? '')
@@ -261,23 +417,23 @@ export function renderPairPage(container, pair) {
     ? `
       <div class="facts cols-5">
         <div class="fact primary-fact">
-          <div class="k">ipSAE (min) ★</div>
+          <div class="k"><span class="th-tip" data-tip-key="ipsae_min" tabindex="0">ipSAE (min) ★</span></div>
           <div class="v big-num" style="color:${scoreColor(pair.ipsae_min)}">${pair.ipsae_min.toFixed(4)}<small>Primary score</small></div>
         </div>
         <div class="fact">
-          <div class="k">ipTM (AF3)</div>
+          <div class="k"><span class="th-tip" data-tip-key="iptm" tabindex="0">ipTM (AF3)</span></div>
           <div class="v big-num">${pair.iptm.toFixed(4)}<small>d0chn (min): ${pair.iptm_d0chn.toFixed(3)}</small></div>
         </div>
         <div class="fact">
-          <div class="k">pDockQ</div>
+          <div class="k"><span class="th-tip" data-tip-key="pdockq" tabindex="0">pDockQ</span></div>
           <div class="v big-num">${pair.pdockq.toFixed(4)}<small>pDockQ2: ${pair.pdockq2_min.toFixed(3)}</small></div>
         </div>
         <div class="fact">
-          <div class="k">LIS (min)</div>
+          <div class="k"><span class="th-tip" data-tip-key="lis_min" tabindex="0">LIS (min)</span></div>
           <div class="v big-num">${pair.lis_min.toFixed(4)}<small>Mean: ${pair.lis_mean.toFixed(3)}</small></div>
         </div>
         <div class="fact">
-          <div class="k">Contacts (&lt;10 Å)</div>
+          <div class="k"><span class="th-tip" data-tip-key="contacts" tabindex="0">Contacts (&lt;10 Å)</span></div>
           <div class="v big-num">${pair.contacts}<small>ID ${pair.dist1} · Pathogen ${pair.dist2}</small></div>
         </div>
       </div>
@@ -477,23 +633,17 @@ export function renderPairPage(container, pair) {
       btn.disabled = false;
     }
   });
+  const getParentSeq = async () => {
+    if (parentSeqA) return parentSeqA;
+    const parents = await store.loadParentNlrs();
+    parentSeqA = parents[idR.i] || '';
+    return parentSeqA;
+  };
   container.querySelector('#pair-dl-fasta')?.addEventListener('click', () => {
-    triggerDownload(`${ds.id}_job${pair.job_num}_pair.fasta`, formatFasta(idR.id, idR.seq) + formatFasta(paR.id, paR.seq));
+    openPairFastaDialog({ pair, ds, idR, paR, getParentSeq });
   });
   container.querySelector('#pair-gen-json')?.addEventListener('click', () => {
-    openAf3JsonDialog({
-      pair,
-      ds,
-      idR,
-      paR,
-      info,
-      getParentSeq: async () => {
-        if (parentSeqA) return parentSeqA;
-        const parents = await store.loadParentNlrs();
-        parentSeqA = parents[idR.i] || '';
-        return parentSeqA;
-      },
-    });
+    openAf3JsonDialog({ pair, ds, idR, paR, info, getParentSeq });
   });
   container.querySelectorAll('#pair-cmd-tabs button').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -886,6 +1036,160 @@ export function openAf3JsonDialog({ pair, ds, idR, paR, info, getParentSeq }) {
   if (!dlg.open) dlg.showModal();
   seedsInput.focus();
   seedsInput.select();
+}
+
+/* --------------------------------------------------------------------------
+   Pair FASTA Preview, Copy & Safe Download Dialog (<dialog>)
+   Offers immediate inline viewing + Copy FASTA + .fasta.txt (opens cleanly in
+   TextEdit / Notepad without macOS Gatekeeper blocking double-click on an
+   unassociated .fasta extension) alongside standard .fasta for CLI pipelines.
+   -------------------------------------------------------------------------- */
+let pairFastaDialogWired = false;
+
+function openPairFastaDialog({ pair, ds, idR, paR, getParentSeq }) {
+  const dlg = document.getElementById('pair-fasta-dialog');
+  const box = document.getElementById('pair-fasta-content');
+  if (!dlg || !box) {
+    triggerDownload(
+      `${ds.id}_job${pair.job_num}_pair.fasta.txt`,
+      formatFasta(idR.id, idR.seq) + formatFasta(paR.id, paR.seq)
+    );
+    return;
+  }
+
+  if (!pairFastaDialogWired) {
+    pairFastaDialogWired = true;
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+  }
+
+  let chainAMode = 'id';
+  let cachedParent = store.parentNlrs ? (store.parentNlrs[idR.i] || '') : '';
+  let loadingParent = false;
+  let parentErr = '';
+  let currentFasta = '';
+  let currentBaseName = '';
+
+  box.innerHTML = `
+    <div class="af3-dialog-bar">
+      <div style="min-width:0">
+        <div class="eyebrow" style="margin-bottom:2px">Pair FASTA · ${esc(ds.id)} job #${pair.job_num}</div>
+        <div style="font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(idR.ipr_s || idR.ipr)} × ${esc(paR.id)}</div>
+      </div>
+      <button type="button" class="btn btn-sm" id="pf-close">Close</button>
+    </div>
+
+    <div class="af3-dialog-body">
+      <div class="field">
+        <label>Chain A sequence</label>
+        <div class="seg" id="pf-chaina-seg">
+          <button type="button" data-ca="id" class="on">Excised ID (${idR.len} aa)</button>
+          <button type="button" data-ca="parent">Full-length parent NLR (${idR.plen} aa)</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label style="display:flex;justify-content:space-between;align-items:center">
+          <span>FASTA preview</span>
+          <span class="mono muted" id="pf-meta" style="text-transform:none;letter-spacing:0;font-weight:400"></span>
+        </label>
+        <pre class="code-block af3-preview" id="pf-pre"></pre>
+        <div class="af3-err" id="pf-err" hidden></div>
+      </div>
+
+      <div class="fasta-note">
+        <b>macOS tip:</b> Finder may warn that <code>.fasta</code> files downloaded from a browser cannot be checked for malware because macOS has no built-in app assigned to <code>.fasta</code>. Use <b>Copy FASTA</b>, download <b><code>.fasta.txt</code></b> (opens directly in TextEdit / Notepad), or right-click a <code>.fasta</code> file &rarr; <i>Open With &rarr; TextEdit</i>.
+      </div>
+    </div>
+
+    <div class="af3-dialog-foot">
+      <button type="button" class="btn btn-sm" id="pf-dl-fasta">Download .fasta</button>
+      <button type="button" class="btn btn-sm" id="pf-dl-txt">Download .fasta.txt</button>
+      <button type="button" class="btn btn-sm btn-primary" id="pf-copy">Copy FASTA</button>
+    </div>
+  `;
+
+  const preEl = box.querySelector('#pf-pre');
+  const metaEl = box.querySelector('#pf-meta');
+  const errEl = box.querySelector('#pf-err');
+  const copyBtn = box.querySelector('#pf-copy');
+  const dlFastaBtn = box.querySelector('#pf-dl-fasta');
+  const dlTxtBtn = box.querySelector('#pf-dl-txt');
+
+  const rebuild = () => {
+    if (chainAMode === 'parent' && loadingParent) {
+      currentFasta = '';
+      preEl.textContent = 'Loading full-length parent NLR sequence…';
+      metaEl.textContent = '';
+      errEl.hidden = true;
+      copyBtn.disabled = true;
+      dlFastaBtn.disabled = true;
+      dlTxtBtn.disabled = true;
+      return;
+    }
+    if (chainAMode === 'parent' && parentErr) {
+      currentFasta = '';
+      preEl.textContent = '';
+      metaEl.textContent = '';
+      errEl.textContent = parentErr;
+      errEl.hidden = false;
+      copyBtn.disabled = true;
+      dlFastaBtn.disabled = true;
+      dlTxtBtn.disabled = true;
+      return;
+    }
+
+    const useParent = chainAMode === 'parent' && Boolean(cachedParent);
+    const hdrA = useParent ? `${idR.pnlr} | parent_NLR | ${idR.s} | ${idR.sp} | ID=${idR.st}-${idR.en}` : idR.id;
+    const seqA = useParent ? cachedParent : idR.seq;
+    currentFasta = formatFasta(hdrA, seqA) + formatFasta(paR.id, paR.seq);
+    currentBaseName = `${ds.id}_job${pair.job_num}_pair${useParent ? '_parent' : ''}`;
+
+    preEl.textContent = currentFasta;
+    metaEl.textContent = `Chain A ${seqA.replace(/\s+/g, '').length} aa · Chain B ${paR.seq.replace(/\s+/g, '').length} aa`;
+    errEl.hidden = true;
+    copyBtn.disabled = false;
+    dlFastaBtn.disabled = false;
+    dlTxtBtn.disabled = false;
+  };
+
+  box.querySelector('#pf-close')?.addEventListener('click', () => dlg.close());
+
+  box.querySelectorAll('#pf-chaina-seg button').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      chainAMode = btn.dataset.ca;
+      box.querySelectorAll('#pf-chaina-seg button').forEach((b) => b.classList.toggle('on', b === btn));
+      if (chainAMode === 'parent' && !cachedParent && !loadingParent) {
+        loadingParent = true;
+        parentErr = '';
+        rebuild();
+        try {
+          cachedParent = await getParentSeq();
+          if (!cachedParent) parentErr = 'Full-length parent NLR sequence is empty.';
+        } catch (err) {
+          parentErr = `Failed to load parent NLR sequence: ${err?.message || 'network error'}`;
+        } finally {
+          loadingParent = false;
+        }
+      }
+      rebuild();
+    });
+  });
+
+  copyBtn.addEventListener('click', (e) => {
+    if (currentFasta) copyToClipboard(currentFasta, e.currentTarget);
+  });
+  dlFastaBtn.addEventListener('click', () => {
+    if (currentFasta) triggerDownload(`${currentBaseName}.fasta`, currentFasta, 'text/plain;charset=utf-8');
+  });
+  dlTxtBtn.addEventListener('click', () => {
+    if (currentFasta) triggerDownload(`${currentBaseName}.fasta.txt`, currentFasta, 'text/plain;charset=utf-8');
+  });
+
+  rebuild();
+  if (!dlg.open) dlg.showModal();
+  copyBtn.focus();
 }
 
 /* --------------------------------------------------------------------------

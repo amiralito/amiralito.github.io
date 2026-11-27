@@ -20,7 +20,7 @@ export function triggerDownload(filename, content, mime = 'text/plain;charset=ut
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 export async function copyToClipboard(text, btnEl) {

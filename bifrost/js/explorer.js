@@ -6,8 +6,8 @@
  * above the fold.
  */
 
-import { store, SCORE_SCALE, STATUS, parseJobQuery } from './data.js?v=3';
-import { renderSimpleHistogramSvg, wireInteractiveCharts, ORG_COLORS } from './charts.js?v=3';
+import { store, SCORE_SCALE, STATUS, parseJobQuery } from './data.js?v=4';
+import { renderSimpleHistogramSvg, wireInteractiveCharts, ORG_COLORS } from './charts.js?v=4';
 import {
   esc,
   fmtInt,
@@ -15,8 +15,8 @@ import {
   scoreCellHtml,
   navigateToPair,
   syncFacetedSelects,
-} from './ui.js?v=3';
-import { exportPairsTable } from './export.js?v=3';
+} from './ui.js?v=4';
+import { exportPairsTable } from './export.js?v=4';
 
 const PAGE_SIZE = 50;
 const MAX_EXPORT_ROWS = 50000;
@@ -717,23 +717,25 @@ export async function renderExplorerView(container, queryParams) {
       <div>Click any row for subscores &amp; Dataverse model command</div>
     `;
 
-    const th = (key, label, title, isNum = true) => {
+    const th = (key, label, tipKey, isNum = true, nativeTitle = '') => {
       const act = state.sortBy === key;
       const arr = act ? (state.sortDir === 'desc' ? ' ↓' : ' ↑') : '';
       const ariaSort = act ? (state.sortDir === 'desc' ? 'descending' : 'ascending') : 'none';
-      return `<th class="sortable${act ? ' sorted' : ''}${isNum ? ' num' : ''}" data-sort="${key}" title="${esc(title)}" tabindex="0" role="columnheader" aria-sort="${ariaSort}">${esc(label)}${arr}</th>`;
+      const tipAttr = tipKey ? ` data-tip-key="${tipKey}"` : nativeTitle ? ` title="${esc(nativeTitle)}"` : '';
+      const lblHtml = tipKey ? `<span class="th-tip">${esc(label)}</span>` : esc(label);
+      return `<th class="sortable${act ? ' sorted' : ''}${isNum ? ' num' : ''}" data-sort="${key}"${tipAttr} tabindex="0" role="columnheader" aria-sort="${ariaSort}">${lblHtml}${arr}</th>`;
     };
 
     const subHead = state.showSubscores
-      ? `${th('ipsae_max', 'ipSAE max', 'Max directional ipSAE')}
-         ${th('ipsae_mean', 'Mean', 'Mean directional ipSAE')}
-         ${th('ipsae_a', 'A→B', 'Asymmetric ipSAE aligned on Chain A (ID)')}
-         ${th('ipsae_b', 'B→A', 'Asymmetric ipSAE aligned on Chain B (Pathogen)')}
-         ${th('d0dom_min', 'd0dom', 'ipSAE d0dom (min)')}
-         ${th('d0chn_min', 'd0chn', 'ipSAE d0chn (min)')}
-         ${th('pdockq2_min', 'pDockQ2', 'pDockQ2 (min)')}
-         <th class="num" title="Interface contacts <10 Å & PAE <10 Å (ID / Pathogen)">dist1/2</th>
-         <th class="num" title="PAE <10 Å residues (ID / Pathogen)">nres1/2</th>`
+      ? `${th('ipsae_max', 'ipSAE max', 'ipsae_max')}
+         ${th('ipsae_mean', 'Mean', 'ipsae_mean')}
+         ${th('ipsae_a', 'A→B', 'ipsae_a')}
+         ${th('ipsae_b', 'B→A', 'ipsae_b')}
+         ${th('d0dom_min', 'd0dom', 'd0dom_min')}
+         ${th('d0chn_min', 'd0chn', 'd0chn_min')}
+         ${th('pdockq2_min', 'pDockQ2', 'pdockq2_min')}
+         <th class="num" data-tip-key="dist1_2" tabindex="0"><span class="th-tip">dist1/2</span></th>
+         <th class="num" data-tip-key="nres1_2" tabindex="0"><span class="th-tip">nres1/2</span></th>`
       : '';
 
     const rowsHtml = pageRows.length
@@ -791,14 +793,14 @@ export async function renderExplorerView(container, queryParams) {
       <table class="dt">
         <thead>
           <tr>
-            ${th('job_num', 'Set / Job', 'Screening set and zero-based job number (click to sort by job number)', false)}
+            ${th('job_num', 'Set / Job', '', false, 'Screening set and zero-based job number (click to sort by job number)')}
             <th>NLR Integrated Domain (Chain A)</th>
             <th>Pathogen / Pest (Chain B)</th>
-            ${th('ipsae_min', 'ipSAE (min) ★', 'Primary conservative ipSAE (min of A→B and B→A)')}
-            ${th('iptm', 'ipTM', 'AlphaFold 3 ipTM')}
-            ${th('pdockq', 'pDockQ', 'pDockQ')}
-            ${th('lis_min', 'LIS', 'Local Interaction Score (min)')}
-            ${th('contacts', 'Contacts', 'Unique interface contact residues <10 Å & PAE <10 Å (dist1 + dist2)')}
+            ${th('ipsae_min', 'ipSAE (min) ★', 'ipsae_min')}
+            ${th('iptm', 'ipTM', 'iptm')}
+            ${th('pdockq', 'pDockQ', 'pdockq')}
+            ${th('lis_min', 'LIS', 'lis_min')}
+            ${th('contacts', 'Contacts', 'contacts')}
             ${subHead}
           </tr>
         </thead>
