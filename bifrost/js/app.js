@@ -5,7 +5,7 @@
  * and amiralito.github.io/thesis.
  */
 
-import { store, STATUS, parseJobQuery } from './data.js?v=4';
+import { store, STATUS, parseJobQuery } from './data.js?v=5';
 import {
   ORG_COLORS,
   ID_COLORS,
@@ -14,7 +14,7 @@ import {
   renderNlrSchematicSvg,
   renderHorizontalBarsHtml,
   wireInteractiveCharts,
-} from './charts.js?v=4';
+} from './charts.js?v=5';
 import {
   esc,
   fmtInt,
@@ -32,17 +32,62 @@ import {
   renderFigureHtml,
   wireFigureLightboxes,
   initScoreTooltips,
-} from './ui.js?v=4';
+  initCopyCommands,
+} from './ui.js?v=5';
 import {
   formatFasta,
   triggerDownload,
   copyToClipboard,
   exportDelimited,
   exportPairsTable,
-} from './export.js?v=4';
-import { renderExplorerView } from './explorer.js?v=4';
-import { renderHeatmapView } from './heatmap.js?v=4';
-import { runHomologySearch, runMotifSearch, findNearestSequences } from './seqsearch.js?v=4';
+} from './export.js?v=5';
+import { renderExplorerView } from './explorer.js?v=5';
+import { renderHeatmapView } from './heatmap.js?v=5';
+import { runHomologySearch, runMotifSearch, findNearestSequences } from './seqsearch.js?v=5';
+
+/* Single source of truth for release date, companion manuscript, and citation links.
+   Once the preprint is posted, set preprintUrl + preprintDoi below to update every citation block automatically. */
+const RELEASE_INFO = {
+  atlasTitle: 'Bifrost Atlas',
+  releaseDate: 'November 2026',
+  releaseShort: 'Nov 2026',
+  year: '2026',
+  paperTitle: 'The Bifrost dataset of AlphaFold 3 predictions for plant immune receptor discovery',
+  authorsShort: 'Toghani et al. (2026)',
+  authorsFull:
+    'AmirAli Toghani, Matteo Gravino, Maryam Sargolzaei, Yuxuan Xi, Amal Boukteb, Sam Gallop, Andrés Posbeyikian, Yu Sugihara, Daniel Lüdke, Adeline Harant, Sam T. Mugford, Dan MacLean, Saskia A. Hogenhout & Sophien Kamoun',
+  authorsCite:
+    'Toghani, A., Gravino, M., Sargolzaei, M., Xi, Y., Boukteb, A., Gallop, S., Posbeyikian, A., Sugihara, Y., Lüdke, D., Harant, A., Mugford, S. T., MacLean, D., Hogenhout, S. A., & Kamoun, S.',
+  preprintUrl: '',
+  preprintDoi: '',
+  preprintVenue: 'Preprint forthcoming',
+  dataverseUrl: 'https://dataverse.harvard.edu/dataverse/bifrost',
+  conceptNoteUrl: 'https://doi.org/10.5281/zenodo.23338188',
+  pipelineRepoUrl: 'https://github.com/amiralito/Bifrost_AF3_pipeline',
+  curationRepoUrl: 'https://github.com/amiralito/Bifrost_input_curation',
+};
+
+function buildPlainCitation() {
+  const doiPart = RELEASE_INFO.preprintDoi
+    ? ` https://doi.org/${RELEASE_INFO.preprintDoi.replace(/^https?:\/\/doi\.org\//i, '')}`
+    : ` (${RELEASE_INFO.preprintVenue}). Data deposited at Harvard Dataverse: ${RELEASE_INFO.dataverseUrl}`;
+  return `${RELEASE_INFO.authorsCite} (${RELEASE_INFO.year}). ${RELEASE_INFO.paperTitle}. Bifrost ${RELEASE_INFO.releaseDate} release.${doiPart}`;
+}
+
+function buildBibtexCitation() {
+  const doiLine = RELEASE_INFO.preprintDoi
+    ? `  doi          = {${RELEASE_INFO.preprintDoi.replace(/^https?:\/\/doi\.org\//i, '')}},\n`
+    : '';
+  const urlVal = RELEASE_INFO.preprintUrl || RELEASE_INFO.dataverseUrl;
+  return `@misc{toghani2026bifrost,
+  author       = {Toghani, AmirAli and Gravino, Matteo and Sargolzaei, Maryam and Xi, Yuxuan and Boukteb, Amal and Gallop, Sam and Posbeyikian, Andr{\\'e}s and Sugihara, Yu and L{\\\"u}dke, Daniel and Harant, Adeline and Mugford, Sam T. and MacLean, Dan and Hogenhout, Saskia A. and Kamoun, Sophien},
+  title        = {{${RELEASE_INFO.paperTitle}}},
+  year         = {${RELEASE_INFO.year}},
+  month        = nov,
+  howpublished = {Bifrost ${RELEASE_INFO.releaseDate} release (Harvard Dataverse / Bifrost Atlas)},
+${doiLine}  url          = {${urlVal}}
+}`;
+}
 
 const pageEl = document.getElementById('page');
 const mainEl = document.getElementById('main');
@@ -378,7 +423,10 @@ function buildSidebar(meta) {
 function setNavAndCrumbs(navKey, crumbs, isWide = false) {
   pageEl.classList.toggle('wide', isWide);
   const lastLabel = crumbs.length ? crumbs[crumbs.length - 1].label : '';
-  document.title = navKey === 'home' || !lastLabel ? 'Bifrost · Data & Score Wiki' : `${lastLabel} · Bifrost`;
+  document.title =
+    navKey === 'home' || !lastLabel
+      ? `${RELEASE_INFO.atlasTitle} · ${RELEASE_INFO.releaseDate} Release`
+      : `${lastLabel} · ${RELEASE_INFO.atlasTitle}`;
   navEl.querySelectorAll('[data-nav]').forEach((el) => {
     el.classList.toggle('active', el.dataset.nav === navKey);
   });
@@ -394,20 +442,26 @@ function setNavAndCrumbs(navKey, crumbs, isWide = false) {
 }
 
 /* --------------------------------------------------------------------------
-   VIEW 1: Overview — Calm Landing Page with Manuscript Abstract & Figure 1
+   VIEW 1: Overview — Bifrost Atlas Landing Page, Citation Card & Figure 1
    -------------------------------------------------------------------------- */
 function renderHome() {
-  setNavAndCrumbs('home', [{ label: 'Bifrost', href: '#/' }, { label: 'Overview' }], false);
+  setNavAndCrumbs('home', [{ label: RELEASE_INFO.atlasTitle, href: '#/' }, { label: 'Overview' }], false);
   const meta = store.meta;
   const s = meta.summary;
+  const plainCite = buildPlainCitation();
+  const bibCite = buildBibtexCitation();
+
+  const paperBtnHtml = RELEASE_INFO.preprintUrl
+    ? `<a class="btn btn-sm btn-primary" href="${esc(RELEASE_INFO.preprintUrl)}" target="_blank" rel="noopener">Read companion paper &#8599;</a>`
+    : `<span class="badge">${esc(RELEASE_INFO.preprintVenue)}</span>`;
 
   pageEl.innerHTML = `
     <div class="landing-hero">
       <div>
-        <div class="eyebrow">Open-science resource · Early dataset release</div>
-        <h1>The Bifrost dataset of AlphaFold 3 predictions for plant immune receptor discovery</h1>
-        <p class="lede" style="margin-bottom:18px">
-          Identifying candidate plant disease resistance genes from genome sequences by modelling pairwise complexes between NLR integrated domains and pathogen or pest proteins.
+        <div class="eyebrow">Open-science resource · ${esc(RELEASE_INFO.releaseDate)} release</div>
+        <h1>${esc(RELEASE_INFO.atlasTitle)}</h1>
+        <p class="lede" style="margin-bottom:16px">
+          Interactive atlas and score explorer for the <b>${esc(RELEASE_INFO.releaseDate)}</b> Bifrost dataset of AlphaFold 3 predictions between plant NLR integrated domains and pathogen or pest proteins.
         </p>
         <div class="meta-line" style="margin-bottom:0">
           <span><b>${fmtInt(s.total_predictions)}</b> predictions</span>
@@ -419,6 +473,12 @@ function renderHome() {
           <span><b>${fmtInt(s.n_pathogens)}</b> pathogen proteins</span>
           <span class="sep">·</span>
           <span><b>14</b> Dataverse deposits</span>
+        </div>
+        <div class="hero-cite-bar">
+          <span>Companion paper: <b>${esc(RELEASE_INFO.authorsShort)}</b></span>
+          <span class="sep">·</span>
+          <button type="button" class="btn btn-sm" id="hero-cite-jump">Paper &amp; how to cite &darr;</button>
+          <a class="ext-link" href="${esc(RELEASE_INFO.dataverseUrl)}" target="_blank" rel="noopener">Harvard Dataverse &#8599;</a>
         </div>
       </div>
       <img class="landing-logo" src="./assets/bifrost_logo.png" alt="Bifrost logo" />
@@ -450,15 +510,43 @@ function renderHome() {
       </a>
     </div>
 
-    <h2>About the project</h2>
+    <article class="cite-card" id="how-to-cite" aria-labelledby="cite-card-heading">
+      <header class="cite-head">
+        <div class="cite-kicker">Companion paper &amp; how to cite · ${esc(RELEASE_INFO.releaseDate)} release</div>
+        <h3 class="cite-paper-title" id="cite-card-heading">${esc(RELEASE_INFO.paperTitle)}</h3>
+        <p class="cite-authors">${esc(RELEASE_INFO.authorsFull)} (${esc(RELEASE_INFO.year)}).</p>
+        <div class="cite-affil">The Sainsbury Laboratory · Norwich BioScience Institutes · John Innes Centre, Norwich, UK</div>
+      </header>
+      <div class="cite-bar">
+        <div class="seg" id="cite-fmt-seg" role="group" aria-label="Citation format">
+          <button type="button" data-cfmt="plain" class="on">Citation</button>
+          <button type="button" data-cfmt="bibtex">BibTeX</button>
+        </div>
+        <span class="copy-ctrl">
+          <button type="button" class="btn btn-sm btn-primary copy-cmd-btn" id="cite-copy-btn" command="--copy" commandfor="cite-snippet">Copy citation</button>
+          <span class="copy-status" role="status"></span>
+        </span>
+      </div>
+      <pre class="cite-snippet" id="cite-snippet">${esc(plainCite)}</pre>
+      <footer class="cite-foot">
+        ${paperBtnHtml}
+        <a class="btn btn-sm" href="${esc(RELEASE_INFO.dataverseUrl)}" target="_blank" rel="noopener">Dataverse collection &#8599;</a>
+        <a class="btn btn-sm" href="${esc(RELEASE_INFO.conceptNoteUrl)}" target="_blank" rel="noopener">Concept note (Zenodo) &#8599;</a>
+        <a class="btn btn-sm" href="#/acknowledgements">Authors &amp; funding &rarr;</a>
+      </footer>
+    </article>
+
+    <h2>Atlas summary <small>${esc(RELEASE_INFO.releaseDate)} release</small></h2>
     <p class="abstract-text">
-      Bifrost aims to identify candidate plant disease resistance genes from plant and pathogen genome sequences.
+      The <b>Bifrost Atlas</b> provides interactive access to the ${esc(RELEASE_INFO.releaseDate)} Bifrost release,
+      which aims to identify candidate plant disease resistance genes from plant and pathogen genome sequences.
       Matching nucleotide-binding leucine-rich repeat immune receptors (NLRs) to the pathogen virulence proteins
       (effectors) they recognize currently depends on labour-intensive genetic and functional screens. A subset of
       NLRs carry integrated domains (IDs) that can act as baits for effectors, making these interactions tractable
-      to structural modelling of defined protein pairs. Here we describe the Bifrost concept and computational
-      pipeline, and release <b>757,597 AlphaFold 3 predictions</b> of pairwise complexes between NLR integrated domains
-      and pathogen or pest proteins. The screens comprise 13 defined sets covering <b>2,811 integrated domains</b>
+      to structural modelling of defined protein pairs. This release accompanies
+      <em>${esc(RELEASE_INFO.paperTitle)}</em> (${esc(RELEASE_INFO.authorsShort)}) and provides
+      <b>757,597 AlphaFold 3 predictions</b> of pairwise complexes between NLR integrated domains
+      and pathogen or pest proteins across 13 defined sets covering <b>2,811 integrated domains</b>
       and <b>373 effector, salivary and viral proteins</b> from 20 pathogen and pest species. The integrated domains
       derive from 343 plant species across 34 orders. We obtained interface scores for 745,832 predictions (98.4%).
       The top-ranked models, available interface scores, curated panels and cached per-chain alignments and templates
@@ -476,7 +564,7 @@ function renderHome() {
 
     <h2>Open science &amp; continuing work</h2>
     <p class="abstract-text" style="margin-bottom:14px">
-      This early dataset release reflects our commitment to make Bifrost data available as soon as possible, while making
+      This ${esc(RELEASE_INFO.releaseDate)} dataset release reflects our commitment to make Bifrost data available as soon as possible, while making
       their scope and limitations explicit. We release the data before comprehensive biological analysis and experimental
       validation because generating them requires substantial computational resources and sharing them now allows other
       laboratories to investigate candidates relevant to their own systems.
@@ -491,13 +579,27 @@ function renderHome() {
     </p>
 
     <div class="callout">
-      <b>AlphaFold 3 v3.0.1 · Reproducibility &amp; Terms.</b>
+      <b>Bifrost ${esc(RELEASE_INFO.releaseDate)} release · AlphaFold 3 v3.0.1 · Reproducibility &amp; Terms.</b>
       Predictions were generated with AlphaFold 3 v3.0.1 (1 seed × 5 diffusion samples; top-ranked model scored with ipSAE at 10 Å PAE / 10 Å distance).
       Check reproducibility with independent seeds before relying on individual predictions. Tables and metadata are released under CC0 1.0; structure models on Harvard Dataverse are governed by the
       <a class="ext-link" href="https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md" target="_blank" rel="noopener">AF3 Output Terms of Use</a>.
       See <a class="prot-link" href="#/datasets">Dataverse DOIs</a>, <a class="prot-link" href="#/methods">Methods &amp; Terms</a>, and <a class="prot-link" href="#/acknowledgements">Acknowledgements</a>.
     </div>
   `;
+
+  pageEl.querySelector('#hero-cite-jump')?.addEventListener('click', () => {
+    pageEl.querySelector('#how-to-cite')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  pageEl.querySelectorAll('#cite-fmt-seg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const isBib = btn.dataset.cfmt === 'bibtex';
+      pageEl.querySelectorAll('#cite-fmt-seg button').forEach((b) => b.classList.toggle('on', b === btn));
+      const pre = pageEl.querySelector('#cite-snippet');
+      if (pre) pre.textContent = isBib ? bibCite : plainCite;
+      const cbtn = pageEl.querySelector('#cite-copy-btn');
+      if (cbtn) cbtn.textContent = isBib ? 'Copy BibTeX' : 'Copy citation';
+    });
+  });
 
   wireFigureLightboxes(pageEl);
 }
@@ -2527,9 +2629,9 @@ python3 make_af3_inputs.py \\
   --a <chain_A> --b <chain_B> --seeds 1 2 3 4 5 --out inputs/`;
 
   pageEl.innerHTML = `
-    <div class="eyebrow">Harvard Dataverse · 14 deposits</div>
+    <div class="eyebrow">Harvard Dataverse · ${esc(RELEASE_INFO.releaseDate)} release · 14 deposits</div>
     <h1>Datasets &amp; DOIs</h1>
-    <p class="lede">The complete Bifrost release is split into 13 screening-set datasets (top-ranked <code>model.cif</code>, confidences, ranking scores, and interface score tables) plus one dataset holding per-chain AF3 MSAs and templates.</p>
+    <p class="lede">The ${esc(RELEASE_INFO.releaseDate)} Bifrost release (<a class="ext-link" href="${esc(RELEASE_INFO.dataverseUrl)}" target="_blank" rel="noopener">Harvard Dataverse collection &#8599;</a>) is split into 13 screening-set datasets (top-ranked <code>model.cif</code>, confidences, ranking scores, and interface score tables) plus one dataset holding per-chain AF3 MSAs and templates.</p>
 
     <div class="tblwrap">
       <table class="dt">
@@ -2753,13 +2855,13 @@ function renderMethods() {
   const fmtPipe = (v) => (v === null ? '<span class="muted">—</span>' : fmtInt(v));
 
   pageEl.innerHTML = `
-    <div class="eyebrow">AlphaFold 3 v3.0.1 · Kamoun Lab, TSL</div>
+    <div class="eyebrow">${esc(RELEASE_INFO.releaseDate)} release · AlphaFold 3 v3.0.1 · Kamoun Lab, TSL</div>
     <h1>Methods, disclaimers &amp; terms</h1>
     <p class="lede">Version provenance, reproducibility guidance, AlphaFold 3 licensing terms, data completeness notes, and NLR integrated domain curation counts.</p>
 
     <div class="callout pink">
       <b>Open science and continuing work.</b>
-      This early dataset release reflects our commitment to make Bifrost data available as soon as possible, while making their scope and limitations explicit. We release the data before comprehensive biological analysis and experimental validation because generating them requires substantial computational resources and sharing them now allows other laboratories to investigate candidates relevant to their own systems. Calibration of confidence scores and experimental validation remain continuing work; we will share our own analyses as they are completed. We welcome independent analyses, experimental testing, and feedback via the
+      This ${esc(RELEASE_INFO.releaseDate)} dataset release reflects our commitment to make Bifrost data available as soon as possible, while making their scope and limitations explicit. We release the data before comprehensive biological analysis and experimental validation because generating them requires substantial computational resources and sharing them now allows other laboratories to investigate candidates relevant to their own systems. Calibration of confidence scores and experimental validation remain continuing work; we will share our own analyses as they are completed. We welcome independent analyses, experimental testing, and feedback via the
       <a class="ext-link" href="https://zenodo.org/communities/openplantnlr/" target="_blank" rel="noopener">OpenPlantNLR community on Zenodo &#8599;</a>
       or <a class="ext-link" href="mailto:sophien.kamoun@tsl.ac.uk">sophien.kamoun@tsl.ac.uk</a>.
     </div>
@@ -2912,7 +3014,7 @@ function renderAcknowledgements() {
     ['Investigation', 'A.T., M.G., M.S., Y.X., A.P., A.H., S.M.'],
     ['Resources', 'A.T., S.G., D.M., S.H.'],
     ['Writing — original draft', 'A.T., A.P., S.K.'],
-    ['Writing — review and editing', 'A.T., S.K.'],
+    ['Writing — review and editing', 'A.T., M.G., Y.S., D.L., S.H., S.K.'],
     ['Visualization', 'A.T., A.P.'],
     ['Supervision', 'A.T., S.K., S.H.'],
     ['Project administration', 'A.T., S.K.'],
@@ -2970,7 +3072,7 @@ function renderAcknowledgements() {
 
     <h2>Acknowledgements</h2>
     <p class="abstract-text">
-      We thank Rainier Aliment, Jack Mason, and Abi Ramanan (Google) for their help and input.
+      We thank Rainier Aliment, Jack Mason, and Abi Ramanan (Google) for their help and input. We thank Yi-Feng Chen and Jennie Yang (TSL) for their constructive feedback.
     </p>
 
     <h2>Authors &amp; affiliations</h2>
@@ -3108,6 +3210,7 @@ async function handleRoute() {
 
 setupChrome();
 initScoreTooltips();
+initCopyCommands();
 window.addEventListener('hashchange', () => {
   if (window.location.hash !== '#page') window.__bifrostNavCount++;
   handleRoute();

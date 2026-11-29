@@ -6,8 +6,8 @@
  * above the fold.
  */
 
-import { store, SCORE_SCALE, STATUS, parseJobQuery } from './data.js?v=4';
-import { renderSimpleHistogramSvg, wireInteractiveCharts, ORG_COLORS } from './charts.js?v=4';
+import { store, SCORE_SCALE, STATUS, parseJobQuery } from './data.js?v=5';
+import { renderSimpleHistogramSvg, wireInteractiveCharts, ORG_COLORS } from './charts.js?v=5';
 import {
   esc,
   fmtInt,
@@ -15,8 +15,8 @@ import {
   scoreCellHtml,
   navigateToPair,
   syncFacetedSelects,
-} from './ui.js?v=4';
-import { exportPairsTable } from './export.js?v=4';
+} from './ui.js?v=5';
+import { exportPairsTable } from './export.js?v=5';
 
 const PAGE_SIZE = 50;
 const MAX_EXPORT_ROWS = 50000;

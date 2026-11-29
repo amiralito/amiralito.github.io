@@ -2,15 +2,15 @@
  * Shared UI helpers, badges, faceted select sync, figure lightbox, and Pair Detail page
  */
 
-import { store, STATUS, STATUS_LABELS } from './data.js?v=4';
-import { scoreColor, ORG_COLORS } from './charts.js?v=4';
+import { store, STATUS, STATUS_LABELS } from './data.js?v=5';
+import { scoreColor, ORG_COLORS } from './charts.js?v=5';
 import {
   copyToClipboard,
   buildExtractCommand,
   buildReproduceCommand,
   formatFasta,
   triggerDownload,
-} from './export.js?v=4';
+} from './export.js?v=5';
 
 /* --------------------------------------------------------------------------
    Concise Plain-English Score Tooltips (hover / keyboard focus)
@@ -166,6 +166,87 @@ export function initScoreTooltips() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') hide();
   });
+}
+
+/* --------------------------------------------------------------------------
+   Declarative Copy-Command Buttons (Invoker Commands + progressive fallback)
+   -------------------------------------------------------------------------- */
+let copyCommandsWired = false;
+export function initCopyCommands() {
+  if (copyCommandsWired) return;
+  copyCommandsWired = true;
+
+  const timers = new WeakMap();
+  let lastAnnouncement = '';
+
+  const legacyCopy = (text) => {
+    const previousFocus = document.activeElement;
+    const field = Object.assign(document.createElement('textarea'), { value: text });
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+    document.body.append(field);
+    field.select();
+    try {
+      return document.execCommand('copy');
+    } finally {
+      field.remove();
+      previousFocus?.focus?.({ preventScroll: true });
+    }
+  };
+
+  const report = (button, ok) => {
+    const status = button.nextElementSibling;
+    clearTimeout(timers.get(button));
+    button.removeAttribute('data-copied');
+    button.removeAttribute('data-failed');
+    let message = ok ? 'Copied' : 'Copy failed';
+    if (message === lastAnnouncement) message += '\u00A0';
+    lastAnnouncement = message;
+    if (status) status.textContent = '';
+    void button.offsetWidth;
+    button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+    requestAnimationFrame(() => {
+      if (status) status.textContent = message;
+    });
+    timers.set(
+      button,
+      setTimeout(() => {
+        button.removeAttribute('data-copied');
+        button.removeAttribute('data-failed');
+        if (status) status.textContent = '';
+      }, 2000)
+    );
+  };
+
+  const runCopy = async (button, target) => {
+    if (!button || !target) return;
+    const text = target.matches('input, textarea') ? target.value : (target.innerText || target.textContent || '').trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      report(button, true);
+    } catch {
+      report(button, legacyCopy(text));
+    }
+  };
+
+  if ('CommandEvent' in window) {
+    document.addEventListener(
+      'command',
+      (event) => {
+        if (event.command === '--copy') runCopy(event.source, event.target);
+      },
+      true
+    );
+  } else {
+    document.addEventListener('click', (event) => {
+      if (event.defaultPrevented) return;
+      const button = event.target?.closest?.('button[command="--copy"]');
+      if (!button) return;
+      const target = document.getElementById(button.getAttribute('commandfor'));
+      if (target) runCopy(button, target);
+    });
+  }
 }
 
 export function esc(s) {

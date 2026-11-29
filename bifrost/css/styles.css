@@ -474,6 +474,134 @@ code {
   opacity: 0.96;
 }
 
+.hero-cite-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.hero-cite-bar .sep { opacity: 0.4; }
+
+/* ---------- Companion Paper & Citation Card (container-query adaptive) ---------- */
+article.cite-card {
+  container-type: inline-size;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 22px 24px;
+  margin: 26px 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scroll-margin-top: 72px;
+}
+.cite-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cite-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.75px;
+  text-transform: uppercase;
+  color: var(--blue);
+}
+.cite-paper-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.cite-authors {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink2);
+  max-width: none;
+}
+.cite-affil {
+  font-size: 12px;
+  color: var(--ink3);
+}
+.cite-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.copy-ctrl {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.copy-cmd-btn {
+  min-inline-size: 24px;
+  min-block-size: 30px;
+}
+.copy-cmd-btn[data-copied] {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: #ffffff;
+}
+.copy-cmd-btn[data-failed] {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: #ffffff;
+}
+.copy-status {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ok);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  white-space: nowrap;
+}
+.copy-cmd-btn[data-copied] + .copy-status {
+  opacity: 1;
+  color: var(--ok);
+}
+.copy-cmd-btn[data-failed] + .copy-status {
+  opacity: 1;
+  color: var(--bad);
+}
+.cite-snippet {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg2);
+  padding: 13px 15px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cite-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+@container (max-width: 560px) {
+  .cite-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .copy-ctrl {
+    justify-content: flex-start;
+  }
+}
+
 /* ---------- 3-Column Accent Cards (signature BIFROST_TIER_WIKI) ---------- */
 .tier-cards {
   display: grid;
