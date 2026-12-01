@@ -164,6 +164,12 @@
     .pub-meta .journal { color: var(--muted); }
     .pub-meta .year { font-weight: 600; color: var(--text); }
 
+    .pub-links { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-top: 2px; font-size: 14px; }
+    .pub-links a { color: var(--text); font-weight: 500; text-decoration: none; border-bottom: 1px solid rgba(0, 0, 0, 0.22); padding-bottom: 1px; transition: border-color .2s ease; }
+    .pub-links a:hover, .pub-links a:focus-visible { border-bottom-color: var(--text); outline: none; }
+    .pub-links .ext { font-size: 12px; color: var(--muted); margin-left: 1px; display: inline-block; transition: transform .2s ease, color .2s ease; }
+    .pub-links a:hover .ext, .pub-links a:focus-visible .ext { color: var(--text); transform: translate(1px, -1px); }
+
     /* Back to top arrow */
     .to-top { position: fixed; right: 20px; bottom: 20px; width: 42px; height: 42px; border-radius: 999px; border: 1px solid rgba(0,0,0,.12); background: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.12); display: grid; place-items: center; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
     .to-top.show { opacity: 1; pointer-events: auto; }
@@ -465,10 +471,14 @@
           <div class="pub-list">
             <article class="pub">
               <div>
-                <h3 class="pub-title"><a href="thesis/index.html" target="_blank" rel="noopener">Evolutionary Patterns in Plant NLR Immune Receptor Structure and Function</a></h3>
+                <h3 class="pub-title"><a href="https://ueaeprints.uea.ac.uk/id/eprint/105205/" target="_blank" rel="noopener">Evolutionary Patterns in Plant NLR Immune Receptor Structure and Function</a></h3>
                 <div class="authors"><strong>AmirAli Toghani</strong></div>
               </div>
               <div class="pub-meta"><span class="journal">The Sainsbury Laboratory, University of East Anglia</span><span class="year">2026</span></div>
+              <div class="pub-links">
+                <a href="https://ueaeprints.uea.ac.uk/id/eprint/105205/" target="_blank" rel="noopener">UEA Repository <span class="ext" aria-hidden="true">&#8599;</span></a>
+                <a href="thesis/index.html" target="_blank" rel="noopener">Interactive Wiki <span class="ext" aria-hidden="true">&#8599;</span></a>
+              </div>
             </article>
           </div>
         </section>
@@ -555,6 +565,14 @@
         <section id="datasets">
           <h2>Datasets</h2>
           <div class="pub-list">
+
+            <article class="pub">
+              <div>
+                <h3 class="pub-title"><a href="https://doi.org/10.5281/zenodo.24679728" target="_blank" rel="noopener">The Bifrost dataset of AlphaFold 3 predictions for plant immune receptor discovery</a></h3>
+                <div class="authors"><strong>AmirAli Toghani</strong>, Matteo Gravino, Maryam Sargolzaei, Yuxuan Xi, Amal Boukteb, Sam Gallop, Andrés Posbeyikian, Yu Sugihara, Daniel Lüdke, Adeline Harant, Sam Mugford, Dan MacLean, Saskia Hogenhout, Sophien Kamoun</div>
+              </div>
+              <div class="pub-meta"><span class="journal">Zenodo</span><span class="year">2026</span></div>
+            </article>
 
             <article class="pub">
               <div>
